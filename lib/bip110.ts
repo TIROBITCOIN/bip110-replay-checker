@@ -2,7 +2,12 @@ import { fetchJson, HttpError } from "@/lib/http";
 import type { MempoolReplaySummary } from "@/lib/types";
 
 export const BIP110_FORK_HEIGHT = 961_632;
-export const BIP110_FIRST_SCAN_HEIGHT = BIP110_FORK_HEIGHT + 1;
+// 961631 is the last common block.
+// 961632 is the first divergent BIP-110 block and must be scanned.
+export const BIP110_FIRST_SCAN_HEIGHT = BIP110_FORK_HEIGHT;
+
+const BLOCK_CACHE_MAX_ENTRIES = 1_000;
+const BLOCK_CACHE_TTL_MS = 5 * 60 * 1_000;
 
 export type Bip110BlockPage = {
   height: number;
@@ -20,7 +25,13 @@ export type Bip110ClientOptions = {
   fetchImpl?: typeof fetch;
 };
 
-const blockPageCache = new Map<string, Promise<Bip110BlockPage>>();
+type BlockPageCacheEntry = {
+  promise: Promise<Bip110BlockPage>;
+  expiresAt: number;
+  lastUsedAt: number;
+};
+
+const blockPageCache = new Map<string, BlockPageCacheEntry>();
 
 export class Bip110Client {
   readonly baseUrl: string;
@@ -59,14 +70,30 @@ export class Bip110Client {
   async getBlockPage(height: number, txOffset = 0): Promise<Bip110BlockPage> {
     const path = `/api/block/${height}?tx_offset=${txOffset}`;
     const cacheKey = `${this.baseUrl}${path}`;
-    let cached = blockPageCache.get(cacheKey);
+    const now = Date.now();
+    const cached = blockPageCache.get(cacheKey);
 
-    if (!cached) {
-      cached = this.getJson<unknown>(path).then((raw) => normalizeBlockPage(raw, height, txOffset));
-      blockPageCache.set(cacheKey, cached);
+    if (cached && cached.expiresAt > now) {
+      cached.lastUsedAt = now;
+      return cached.promise;
     }
 
-    return cached;
+    if (cached) {
+      blockPageCache.delete(cacheKey);
+    }
+
+    pruneBlockPageCache(now);
+    const promise = this.getJson<unknown>(path).then((raw) =>
+      normalizeBlockPage(raw, height, txOffset)
+    );
+
+    blockPageCache.set(cacheKey, {
+      promise,
+      expiresAt: now + BLOCK_CACHE_TTL_MS,
+      lastUsedAt: now
+    });
+
+    return promise;
   }
 
   async getTransactionInBlock(txid: string, blockHash: string): Promise<unknown> {
@@ -80,19 +107,20 @@ export class Bip110Client {
       return {
         status: "FOUND",
         tx,
-        message: "동일 transaction이 BIP-110 mempool에서 발견되었습니다."
+        message: "동일 TXID가 현재 확인한 BIP-110 node의 mempool에서 발견되었습니다."
       };
     } catch (error) {
       if (isNoSuchMempoolTransaction(error)) {
         return {
           status: "NOT_FOUND",
-          message: "현재 이 BIP-110 node의 mempool에서 관측되지 않음"
+          message:
+            "현재 확인한 BIP-110 node의 mempool에서 동일 TXID가 발견되지 않았습니다."
         };
       }
 
       return {
         status: "UNKNOWN",
-        message: "BIP-110 mempool API를 확인하지 못했습니다."
+        message: "BIP-110 mempool API를 안전하게 확인하지 못했습니다."
       };
     }
   }
@@ -119,7 +147,11 @@ export function isNoSuchMempoolTransaction(error: unknown): boolean {
   );
 }
 
-export function normalizeBlockPage(raw: unknown, height: number, requestedOffset = 0): Bip110BlockPage {
+export function normalizeBlockPage(
+  raw: unknown,
+  height: number,
+  requestedOffset = 0
+): Bip110BlockPage {
   if (!isRecord(raw)) {
     throw new Error(`Unexpected BIP-110 block response for ${height}`);
   }
@@ -133,10 +165,33 @@ export function normalizeBlockPage(raw: unknown, height: number, requestedOffset
     stringFrom(raw.hash) ??
     stringFrom(raw.block_hash) ??
     stringFrom(raw.blockHash) ??
-    stringFrom(raw.id);
+    stringFrom(raw.id) ??
+    (isRecord(raw.block) ? stringFrom(raw.block.hash) : undefined);
   const txHasMore =
     booleanFrom(raw.tx_has_more) ??
     (txTotal !== undefined && txOffset + Math.max(txLimit, txids.length) < txTotal);
+
+  if (txOffset !== requestedOffset) {
+    throw new Error(
+      `BIP-110 block ${height} returned tx_offset ${txOffset} for requested offset ${requestedOffset}`
+    );
+  }
+
+  if (txLimit < 0) {
+    throw new Error(`BIP-110 block ${height} returned a negative tx_limit`);
+  }
+
+  if (txTotal !== undefined && txTotal < txOffset + txids.length) {
+    throw new Error(`BIP-110 block ${height} returned an inconsistent tx_total`);
+  }
+
+  if (txHasMore && txids.length === 0) {
+    throw new Error(`BIP-110 block ${height} returned an empty page with tx_has_more=true`);
+  }
+
+  if (txHasMore && txLimit <= 0) {
+    throw new Error(`BIP-110 block ${height} cannot advance pagination`);
+  }
 
   return {
     height,
@@ -255,6 +310,32 @@ function collectHeights(value: unknown, heights: number[]) {
     if (Array.isArray(child) || isRecord(child)) {
       collectHeights(child, heights);
     }
+  }
+}
+
+function pruneBlockPageCache(now: number) {
+  for (const [key, entry] of blockPageCache.entries()) {
+    if (entry.expiresAt <= now) {
+      blockPageCache.delete(key);
+    }
+  }
+
+  while (blockPageCache.size >= BLOCK_CACHE_MAX_ENTRIES) {
+    let oldestKey: string | undefined;
+    let oldestUsedAt = Number.POSITIVE_INFINITY;
+
+    for (const [key, entry] of blockPageCache.entries()) {
+      if (entry.lastUsedAt < oldestUsedAt) {
+        oldestKey = key;
+        oldestUsedAt = entry.lastUsedAt;
+      }
+    }
+
+    if (!oldestKey) {
+      break;
+    }
+
+    blockPageCache.delete(oldestKey);
   }
 }
 

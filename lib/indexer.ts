@@ -5,6 +5,8 @@ import {
 } from "@/lib/bip110";
 import type { ConfirmedReplaySummary, ProgressEventPayload } from "@/lib/types";
 
+const MAX_BLOCK_PAGES = 20_000;
+
 export type ReplaySearchResult = ConfirmedReplaySummary & {
   tipHeight?: number;
 };
@@ -29,6 +31,7 @@ export class DirectBip110Indexer implements Bip110Indexer {
     txid: string,
     onProgress?: (progress: ProgressEventPayload) => void
   ): Promise<ReplaySearchResult> {
+    const targetTxid = txid.toLowerCase();
     const tipHeight = await this.client.getTipHeight();
     let blocksScanned = 0;
     let transactionsChecked = 0;
@@ -36,9 +39,22 @@ export class DirectBip110Indexer implements Bip110Indexer {
     for (let height = BIP110_FIRST_SCAN_HEIGHT; height <= tipHeight; height += 1) {
       let txOffset = 0;
       let hasMore = false;
+      let pagesScanned = 0;
+      const seenOffsets = new Set<number>();
       blocksScanned += 1;
 
       do {
+        if (seenOffsets.has(txOffset)) {
+          throw new Error(`BIP-110 block ${height} repeated tx_offset ${txOffset}`);
+        }
+
+        if (pagesScanned >= MAX_BLOCK_PAGES) {
+          throw new Error(`BIP-110 scan exceeded ${MAX_BLOCK_PAGES} pages`);
+        }
+
+        seenOffsets.add(txOffset);
+        pagesScanned += 1;
+
         const page = await this.client.getBlockPage(height, txOffset);
         transactionsChecked += page.txids.length;
 
@@ -52,7 +68,7 @@ export class DirectBip110Indexer implements Bip110Indexer {
           message: `Checking BIP-110 block ${height} / ${tipHeight}. Transactions checked: ${transactionsChecked.toLocaleString()}`
         });
 
-        if (page.txids.includes(txid.toLowerCase())) {
+        if (page.txids.includes(targetTxid)) {
           let tx: unknown;
 
           if (page.blockHash) {
@@ -71,17 +87,18 @@ export class DirectBip110Indexer implements Bip110Indexer {
             blocksScanned,
             transactionsChecked,
             tipHeight,
-            message: `BIP-110 block ${height}에서 동일 TXID를 발견했습니다.`
+            message: `Confirmed replay observed in BIP-110 block ${height}.`
           };
         }
 
         hasMore = page.txHasMore;
+        const nextOffset = txOffset + page.txLimit;
 
-        if (hasMore && page.txLimit <= 0) {
-          throw new Error(`BIP-110 block ${height} pagination did not include tx_limit`);
+        if (hasMore && nextOffset <= txOffset) {
+          throw new Error(`BIP-110 block ${height} pagination did not advance`);
         }
 
-        txOffset += page.txLimit;
+        txOffset = nextOffset;
       } while (hasMore);
     }
 
@@ -90,7 +107,7 @@ export class DirectBip110Indexer implements Bip110Indexer {
       blocksScanned,
       transactionsChecked,
       tipHeight,
-      message: "BIP-110 confirmed blocks에서 동일 TXID가 발견되지 않았습니다."
+      message: "No identical TXID was observed in scanned BIP-110 confirmed blocks."
     };
   }
 }

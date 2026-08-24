@@ -327,6 +327,63 @@ summary {
   line-height: 1.6;
 }
 
+.info-panel {
+  margin-bottom: 24px;
+}
+
+.info-copy {
+  border-top: 1px solid var(--line);
+  padding: 0 18px 16px;
+}
+
+.info-copy p {
+  margin: 14px 0 0;
+  padding: 0;
+  line-height: 1.65;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+.evidence-box {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f8f4eb;
+}
+
+.evidence-box > strong {
+  display: block;
+  margin-bottom: 10px;
+}
+
+.evidence-box dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(140px, 0.4fr) minmax(0, 1fr);
+}
+
+.evidence-box div {
+  display: contents;
+}
+
+.evidence-box dt,
+.evidence-box dd {
+  margin: 0;
+  padding: 7px 0;
+  border-top: 1px solid rgba(96, 90, 82, 0.18);
+}
+
+.evidence-box dt {
+  color: var(--muted);
+}
+
+.evidence-box dd {
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  font-size: 0.9rem;
+}
+
 .spin {
   animation: spin 850ms linear infinite;
 }
@@ -358,6 +415,10 @@ summary {
   }
 
   .advanced dl {
+    grid-template-columns: 1fr;
+  }
+
+  .evidence-box dl {
     grid-template-columns: 1fr;
   }
 

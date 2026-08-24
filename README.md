@@ -1,30 +1,55 @@
 # BIP-110 Replay Checker
 
-Bitcoin mainnet TXID 하나를 입력하면 같은 TXID가 BIP-110/RDTS chain에서 관측되는지 확인하는 read-only 웹앱입니다. Seed phrase, private key, xpub, 지갑 연결, 서명, broadcast 기능은 없습니다.
+Bitcoin mainnet TXID 하나를 입력하면 동일 TXID가 BIP-110/RDTS confirmed chain 또는 현재 확인한 BIP-110 node mempool에서 관측되는지 확인하는 read-only 웹앱입니다.
 
-## 이 앱이 하는 일
+`NOT_OBSERVED does not mean REPLAY_SAFE.`
 
-1. Bitcoin mainnet에서 TXID가 실제로 존재하는지 확인합니다.
-2. BIP-110 explorer의 tip을 가져옵니다.
-3. fork 직후 block `961633`부터 현재 tip까지 block transaction pages를 끝까지 스캔합니다.
-4. BIP-110 mempool에서 동일 TXID가 관측되는지 확인합니다.
-5. 결과를 `CONFIRMED_REPLAY`, `MEMPOOL_REPLAY`, `NOT_OBSERVED`, `UNKNOWN` 등으로 표시합니다.
+## 이 도구가 하는 것
 
-## Replay란?
+1. Bitcoin mainnet에서 TXID가 존재하는지 확인합니다.
+2. BIP-110 explorer의 live tip을 확인합니다.
+3. BIP-110 첫 divergent block인 `961632`부터 현재 tip까지 confirmed block transaction pages를 스캔합니다.
+4. 현재 확인한 BIP-110 node mempool에서 동일 TXID가 관측되는지 확인합니다.
+5. 결과를 `CONFIRMED_REPLAY`, `MEMPOOL_REPLAY`, `NOT_OBSERVED`, `UNKNOWN`, `BITCOIN_TX_NOT_FOUND`로 표시합니다.
 
-Replay는 이미 서명되어 공개된 transaction을 다른 chain에 그대로 rebroadcast하는 것입니다. 공격자가 서명된 transaction의 수신 주소나 금액을 임의로 바꾸는 것이 아닙니다. 두 chain에서 동일한 raw transaction이 유효하면 TXID도 동일하게 나타납니다.
+## 이 도구가 하지 않는 것
 
-## 왜 seed phrase가 필요 없나요?
+- 향후 replay 가능 여부 보장
+- replay protection 제공
+- transaction split 또는 coin splitting
+- private key 관리
+- transaction signing
+- PSBT signing
+- transaction broadcast
+- 지갑 연결 또는 hardware wallet 연결
 
-이 앱은 공개 blockchain data만 조회합니다. 지갑을 열거나 transaction을 만들 필요가 없으므로 seed phrase, private key, xprv, xpub, descriptor, wallet connection을 절대 요구하지 않습니다.
+## 결과 의미
 
-## 설치
+`CONFIRMED_REPLAY`: 동일 TXID가 BIP-110 confirmed block에서 발견되었습니다. 결과 화면은 TXID, BIP-110 block height/hash, found time, confirmed status, 가능한 경우 transaction detail fetch 여부를 evidence로 표시합니다.
 
-```bash
-npm install
-```
+`MEMPOOL_REPLAY`: 동일 TXID가 현재 확인한 BIP-110 node mempool에서 발견되었습니다. 아직 BIP-110 block에서 confirmed replay가 발견되었다는 뜻은 아닙니다.
 
-## 환경변수
+`NOT_OBSERVED`: 조회 시점의 BIP-110 confirmed blocks와 현재 확인한 node mempool에서 동일 TXID가 발견되지 않았습니다. 향후 replay가 불가능하거나 transaction이 replay-safe하다는 의미가 아닙니다.
+
+`UNKNOWN`: Bitcoin 또는 BIP-110 API 일부를 안전하게 확인하지 못했습니다. timeout, malformed JSON, HTTP 429/5xx, tip 조회 실패, block 조회 실패, pagination 이상, mempool API 실패는 미발견으로 취급하지 않습니다.
+
+`BITCOIN_TX_NOT_FOUND`: Bitcoin mainnet에서 해당 TXID를 찾지 못해 BIP-110 replay 관측 검사를 진행하지 않았습니다.
+
+## Seed phrase와 private key
+
+이 앱은 공개 blockchain data만 조회합니다. seed phrase, private key, xprv, hardware wallet connection, wallet password, signing, PSBT signing은 필요하지 않으며 입력받지 않습니다.
+
+## Privacy
+
+이 앱은 public TXID만 필요합니다. Hosted instance를 사용하면 검색한 TXID가 server operator와 upstream blockchain API provider에게 보일 수 있습니다. 더 강한 privacy가 필요하면 로컬에서 실행하세요.
+
+## Replay와 replayability
+
+이 체커는 observed replay만 탐지합니다. 즉, 이미 BIP-110 confirmed chain 또는 현재 확인한 BIP-110 node mempool에서 동일 TXID가 관측되었는지를 봅니다.
+
+Replayability, 즉 아직 관측되지 않은 transaction이 BIP-110 consensus에서 현재 받아들여질 수 있는지는 판단하지 않습니다. 추후 Bitcoin Core-compatible `testmempoolaccept` 기반 확인을 붙일 수 있도록 `ReplayabilityChecker` interface만 placeholder로 둡니다. 현재 버전은 raw transaction을 public API로 보내거나 broadcast하지 않습니다.
+
+## 환경 변수
 
 기본값으로 바로 실행할 수 있습니다. 다른 endpoint를 쓰고 싶을 때만 `.env.local`에 설정하세요.
 
@@ -33,70 +58,36 @@ MAINNET_API_BASE=https://mempool.space/api
 BIP110_EXPLORER_BASE=https://110explorer.com
 ```
 
+## 설치
+
+```bash
+npm install
+```
+
 ## 개발 서버 실행
 
 ```bash
 npm run dev
 ```
 
-브라우저에서 개발 서버가 출력한 local URL을 엽니다. 보통 `http://localhost:3000`입니다.
+보통 `http://localhost:3000`에서 열립니다.
 
-## Production build
-
-```bash
-npm run build
-npm run start
-```
-
-## 테스트 실행
+## 테스트와 빌드
 
 ```bash
 npm test
-```
-
-테스트는 TXID validation, BIP-110 block pagination, replay classification, txindex disabled 404 처리를 확인합니다.
-
-## 판정 결과
-
-`CONFIRMED_REPLAY`: 동일 TXID가 BIP-110 confirmed block에서 발견되었습니다.
-
-`MEMPOOL_REPLAY`: 동일 TXID가 BIP-110 mempool에서 발견되었고 confirmed block에서는 아직 발견되지 않았습니다.
-
-`NOT_OBSERVED`: 확인 시점의 BIP-110 confirmed blocks와 node mempool에서 동일 TXID가 발견되지 않았습니다.
-
-`UNKNOWN`: API timeout, node unreachable, 일부 block pagination 실패, tip 확인 실패 등으로 신뢰할 수 있게 판정하지 못했습니다.
-
-`BITCOIN_TX_NOT_FOUND`: Bitcoin mainnet transaction을 찾지 못해 BIP-110 판정을 진행하지 않았습니다.
-
-## 한계
-
-`NOT_OBSERVED`는 향후 replay가 불가능하다는 뜻이 아닙니다. 이 앱은 조회 시점의 BIP-110 node 상태만 확인합니다. Bitcoin transaction은 공개되어 있으므로 transaction이 BIP-110 chain에서 유효한 동안 누군가가 나중에 rebroadcast할 수 있습니다.
-
-현재 MVP는 fork 이후 block을 직접 pagination scan합니다. chain이 길어질수록 느려질 수 있도록, 핵심 검색 로직은 `Bip110Indexer` interface 뒤에 두었습니다. 이후 SQLite, Postgres, KV, local indexed cache 같은 indexer로 교체할 수 있습니다.
-
-## 최소 실행 절차
-
-단계 1
-
-```bash
-npm install
-```
-
-단계 2
-
-```bash
-npm test
+npm run lint
 npm run build
 ```
 
-단계 3
+기본 `npm test`는 deterministic mock만 사용합니다. 실제 `110explorer.com`이나 `mempool.space`를 직접 호출하지 않습니다.
 
-```bash
-npm run dev
-```
+## 구현 메모
 
-입력 예시 TXID:
-
-```text
-44f5581aa7c7fd1c1b5d032eb48736e8f1630e5fd212b53146b2efe4648bb044
-```
+- Next.js App Router와 TypeScript 기반입니다.
+- API 호출은 server-side route handler에서 수행합니다.
+- 진행 상황은 SSE로 UI에 전달합니다.
+- BIP-110 block scan은 `Bip110Indexer` abstraction 뒤에 있습니다.
+- block page cache는 TTL과 max entries가 있는 bounded in-memory cache입니다.
+- rate limiter는 in-memory Map 기반 MVP입니다. Vercel/serverless 환경에서는 instance별로 동작하고 restart 시 초기화됩니다. stale bucket cleanup과 max bucket limit만 적용되어 있으며 강한 보안용 rate limit은 아닙니다.
+- BIP-110 node가 txindex-disabled 404를 반환하는 경우 confirmed tx 조회와 mempool 미발견을 구분합니다.

@@ -56,7 +56,7 @@ export class MainnetClient {
         status: "UNKNOWN",
         txid,
         confirmed: false,
-        message: "Bitcoin mainnet API를 확인하지 못했습니다."
+        message: "Bitcoin mainnet API를 안전하게 확인하지 못했습니다."
       };
     }
   }

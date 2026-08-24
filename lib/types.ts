@@ -49,6 +49,15 @@ export type MempoolReplaySummary = {
   message: string;
 };
 
+export type ReplayabilityResult = {
+  status: "NOT_CHECKED" | "ACCEPTED" | "REJECTED" | "UNKNOWN";
+  message: string;
+};
+
+export interface ReplayabilityChecker {
+  checkTransaction(rawTx: string): Promise<ReplayabilityResult>;
+}
+
 export type CheckResult = {
   txid: string;
   verdict: ReplayVerdict;

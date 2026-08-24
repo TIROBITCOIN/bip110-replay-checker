@@ -57,4 +57,34 @@ describe("replay classification", () => {
       })
     ).toBe("UNKNOWN");
   });
+
+  it("returns UNKNOWN when the BIP-110 mempool lookup fails", () => {
+    expect(
+      classifyReplay({
+        bitcoin,
+        confirmed: confirmedBase,
+        mempool: { ...mempoolBase, status: "UNKNOWN" }
+      })
+    ).toBe("UNKNOWN");
+  });
+
+  it("returns UNKNOWN when the Bitcoin lookup fails", () => {
+    expect(
+      classifyReplay({
+        bitcoin: { ...bitcoin, status: "UNKNOWN" },
+        confirmed: confirmedBase,
+        mempool: mempoolBase
+      })
+    ).toBe("UNKNOWN");
+  });
+
+  it("returns BITCOIN_TX_NOT_FOUND when Bitcoin mainnet has no transaction", () => {
+    expect(
+      classifyReplay({
+        bitcoin: { ...bitcoin, status: "NOT_FOUND", confirmed: false },
+        confirmed: confirmedBase,
+        mempool: mempoolBase
+      })
+    ).toBe("BITCOIN_TX_NOT_FOUND");
+  });
 });

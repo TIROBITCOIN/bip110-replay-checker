@@ -3,16 +3,13 @@ import { classifyReplay } from "@/lib/classification";
 import { DirectBip110Indexer, type ReplaySearchResult } from "@/lib/indexer";
 import { MainnetClient } from "@/lib/mainnet";
 import { normalizeTxid } from "@/lib/txid";
-import type {
-  CheckResult,
-  MempoolReplaySummary,
-  ProgressEventPayload
-} from "@/lib/types";
+import type { CheckResult, MempoolReplaySummary, ProgressEventPayload } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 20;
+const RATE_LIMIT_MAX_BUCKETS = 2_000;
 const requestBuckets = new Map<string, number[]>();
 
 export async function GET(request: Request) {
@@ -88,7 +85,7 @@ export async function GET(request: Request) {
             confirmed = await indexer.findTransaction(normalized.txid, (progress) => {
               tipHeight = progress.tipHeight;
 
-              if (progress.currentHeight === 961_633 && progress.blocksScanned === 1) {
+              if (progress.blocksScanned === 1) {
                 sendProgress(send, {
                   stage: "tip",
                   status: "done",
@@ -120,7 +117,7 @@ export async function GET(request: Request) {
               status: "UNKNOWN",
               blocksScanned: confirmed.blocksScanned,
               transactionsChecked: confirmed.transactionsChecked,
-              message: "BIP-110 confirmed block 일부를 확인하지 못했습니다."
+              message: "BIP-110 confirmed block 일부를 안전하게 확인하지 못했습니다."
             };
             sendProgress(send, {
               stage: "blocks",
@@ -188,6 +185,7 @@ function sendProgress(
 }
 
 function allowRequest(request: Request): boolean {
+  cleanupRateLimitBuckets();
   const forwardedFor = request.headers.get("x-forwarded-for");
   const ip = forwardedFor?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "local";
   const now = Date.now();
@@ -201,4 +199,28 @@ function allowRequest(request: Request): boolean {
   recent.push(now);
   requestBuckets.set(ip, recent);
   return true;
+}
+
+function cleanupRateLimitBuckets() {
+  const now = Date.now();
+
+  for (const [ip, timestamps] of requestBuckets.entries()) {
+    const recent = timestamps.filter((time) => now - time < RATE_LIMIT_WINDOW_MS);
+
+    if (recent.length === 0) {
+      requestBuckets.delete(ip);
+    } else {
+      requestBuckets.set(ip, recent);
+    }
+  }
+
+  while (requestBuckets.size > RATE_LIMIT_MAX_BUCKETS) {
+    const oldestKey = requestBuckets.keys().next().value as string | undefined;
+
+    if (!oldestKey) {
+      break;
+    }
+
+    requestBuckets.delete(oldestKey);
+  }
 }
