@@ -1,0 +1,8 @@
+.git
+.next
+node_modules
+dist
+coverage
+site-archive-*.tgz
+.sites-stage-*
+.openai
