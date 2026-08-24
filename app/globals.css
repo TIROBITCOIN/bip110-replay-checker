@@ -1,0 +1,370 @@
+:root {
+  --bg: #f5f1e8;
+  --ink: #171717;
+  --muted: #605a52;
+  --panel: #fffdf7;
+  --line: #d8d0c2;
+  --amber: #d79b25;
+  --green: #0f8a5f;
+  --red: #c7443e;
+  --teal: #127b88;
+  --charcoal: #242424;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background:
+    linear-gradient(90deg, rgba(23, 23, 23, 0.035) 1px, transparent 1px),
+    linear-gradient(0deg, rgba(23, 23, 23, 0.035) 1px, transparent 1px),
+    var(--bg);
+  background-size: 36px 36px;
+  font-family:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+.page-shell {
+  width: min(1120px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 28px 0 48px;
+}
+
+.hero-band {
+  min-height: 260px;
+  display: flex;
+  align-items: flex-end;
+  padding: 26px 0 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.hero-copy h1 {
+  margin: 14px 0 14px;
+  font-size: clamp(2.25rem, 7vw, 5.6rem);
+  line-height: 0.94;
+  letter-spacing: 0;
+  max-width: 840px;
+}
+
+.hero-copy p {
+  max-width: 650px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1.7;
+}
+
+.eyebrow,
+.panel-heading,
+summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.eyebrow {
+  width: fit-content;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 253, 247, 0.78);
+  color: var(--teal);
+  font-size: 0.86rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.checker-band {
+  padding: 24px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.check-form {
+  display: grid;
+  gap: 10px;
+}
+
+.check-form label {
+  font-weight: 850;
+}
+
+.input-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+}
+
+.input-row input {
+  width: 100%;
+  min-height: 52px;
+  border: 2px solid var(--charcoal);
+  border-radius: 8px;
+  padding: 0 14px;
+  background: var(--panel);
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  font-size: 0.95rem;
+}
+
+.input-row button {
+  min-height: 52px;
+  border: 2px solid var(--charcoal);
+  border-radius: 8px;
+  padding: 0 18px;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  background: var(--charcoal);
+  color: white;
+  font-weight: 850;
+  cursor: pointer;
+}
+
+.input-row button:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
+.form-error {
+  margin: 0;
+  color: var(--red);
+  font-weight: 750;
+}
+
+.status-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1.15fr);
+  gap: 18px;
+  padding: 24px 0;
+}
+
+.panel,
+.advanced {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 253, 247, 0.9);
+  box-shadow: 0 18px 50px rgba(36, 36, 36, 0.08);
+}
+
+.panel {
+  padding: 20px;
+}
+
+.panel-heading h2,
+.empty-result h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.step-list {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.step {
+  min-height: 58px;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 11px;
+  border-radius: 8px;
+  background: #f8f4eb;
+  border: 1px solid var(--line);
+}
+
+.step strong,
+.step small {
+  display: block;
+}
+
+.step small {
+  margin-top: 3px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.step.done .step-icon {
+  color: var(--green);
+}
+
+.step.running .step-icon {
+  color: var(--teal);
+}
+
+.step.error .step-icon {
+  color: var(--red);
+}
+
+.live-note,
+.scan-counter {
+  margin: 16px 0 0;
+  color: var(--muted);
+}
+
+.empty-result {
+  display: grid;
+  align-content: center;
+  min-height: 290px;
+}
+
+.empty-result p,
+.result-panel p {
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.verdict {
+  display: block;
+  margin-top: 18px;
+  font-size: clamp(1.5rem, 4vw, 2.75rem);
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.verdict-confirmed_replay {
+  border-color: rgba(199, 68, 62, 0.44);
+}
+
+.verdict-mempool_replay {
+  border-color: rgba(215, 155, 37, 0.55);
+}
+
+.verdict-not_observed {
+  border-color: rgba(15, 138, 95, 0.45);
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.summary-grid div {
+  min-height: 112px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f8f4eb;
+}
+
+.summary-grid span,
+.summary-grid small {
+  display: block;
+  color: var(--muted);
+}
+
+.summary-grid strong {
+  display: block;
+  margin: 8px 0 5px;
+  overflow-wrap: anywhere;
+}
+
+.advanced {
+  padding: 0;
+  overflow: hidden;
+}
+
+.advanced summary {
+  cursor: pointer;
+  padding: 16px 18px;
+  font-weight: 850;
+}
+
+.advanced dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(190px, 0.45fr) minmax(0, 1fr);
+  border-top: 1px solid var(--line);
+}
+
+.advanced div {
+  display: contents;
+}
+
+.advanced dt,
+.advanced dd {
+  margin: 0;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.advanced dt {
+  color: var(--muted);
+  background: #f8f4eb;
+}
+
+.advanced dd {
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  font-size: 0.9rem;
+}
+
+.advanced p {
+  margin: 0;
+  padding: 16px 18px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.spin {
+  animation: spin 850ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 760px) {
+  .page-shell {
+    width: min(100% - 22px, 1120px);
+    padding-top: 16px;
+  }
+
+  .status-grid,
+  .input-row,
+  .summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-band {
+    min-height: auto;
+  }
+
+  .input-row button {
+    width: 100%;
+  }
+
+  .advanced dl {
+    grid-template-columns: 1fr;
+  }
+
+  .advanced dt {
+    border-bottom: 0;
+    padding-bottom: 3px;
+  }
+
+  .advanced dd {
+    padding-top: 3px;
+  }
+}
